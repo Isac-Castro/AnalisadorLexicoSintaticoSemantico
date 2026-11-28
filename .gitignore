@@ -1,0 +1,16 @@
+
+# Arquivos Java compilados
+*.class
+
+# Arquivos gerados pelo JFlex e Java CUP
+scanner.java
+parser.java
+sym.java
+
+# Arquivos temporários
+*.log
+*.tmp
+
+# Configurações locais de IDE
+.idea/
+.vscode/

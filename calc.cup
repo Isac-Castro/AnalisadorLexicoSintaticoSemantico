@@ -1,0 +1,276 @@
+
+import java_cup.runtime.*;
+import java.util.*;
+
+parser code {:
+    scanner s;
+
+    parser(scanner s) {
+        this.s = s;
+    }
+:}
+
+scan with {: return s.next_token(); :};
+
+/* ==============================
+   TERMINAIS
+   ============================== */
+
+terminal INT, BOOL;
+terminal IF, ELSE, WHILE, PRINT;
+terminal TRUE, FALSE;
+terminal UMINUS, IFX;
+
+terminal PLUS, MINUS, TIMES, DIVIDE;
+terminal EQUAL, NOT_EQUAL;
+terminal GREATER, LESS, GREATER_EQUAL, LESS_EQUAL;
+terminal AND, OR, NOT;
+terminal ASSIGN;
+
+terminal SEMI, LPAREN, RPAREN;
+terminal LBRACE, RBRACE;
+
+terminal Integer NUMBER;
+terminal String ID;
+
+/* ==============================
+   NAO TERMINAIS
+   ============================== */
+
+non terminal ASTNode program;
+non terminal ASTNode stmt_list;
+non terminal ASTNode stmt;
+non terminal ASTNode declaration;
+non terminal ASTNode type;
+non terminal ASTNode assignment;
+non terminal ASTNode conditional;
+non terminal ASTNode loop;
+non terminal ASTNode output;
+non terminal ASTNode block;
+non terminal ASTNode expr;
+
+/* ==============================
+   PRECEDENCIA
+   ============================== */
+
+precedence left OR;
+precedence left AND;
+precedence left EQUAL, NOT_EQUAL;
+precedence left GREATER, LESS, GREATER_EQUAL, LESS_EQUAL;
+precedence left PLUS, MINUS;
+precedence left TIMES, DIVIDE;
+precedence right NOT, UMINUS;
+
+precedence nonassoc IFX;
+precedence nonassoc ELSE;
+
+/* ==============================
+   REGRA INICIAL
+   ============================== */
+
+start with program;
+
+/* ==============================
+   GRAMATICA
+   ============================== */
+
+program ::=
+    stmt_list:s
+    {:
+        RESULT = new ASTNode("PROGRAM", s);
+    :}
+    ;
+
+stmt_list ::=
+      stmt_list:list stmt:s
+      {:
+          list.addChild(s);
+          RESULT = list;
+      :}
+
+    | /* vazio */
+      {:
+          RESULT = new ASTNode("STATEMENTS");
+      :}
+    ;
+
+stmt ::=
+      declaration:d {: RESULT = d; :}
+    | assignment:a {: RESULT = a; :}
+    | conditional:c {: RESULT = c; :}
+    | loop:l        {: RESULT = l; :}
+    | output:o      {: RESULT = o; :}
+    | block:b       {: RESULT = b; :}
+    ;
+
+type ::=
+      INT  {: RESULT = new ASTNode("TYPE", "int"); :}
+    | BOOL {: RESULT = new ASTNode("TYPE", "bool"); :}
+    ;
+
+/* ==============================
+   DECLARACOES
+   ============================== */
+
+declaration ::=
+    type:t ID:name SEMI
+    {:
+        ASTNode typeNode = new ASTNode("TYPE", t.getValue());
+
+        ASTNode idNode = new ASTNode("ID", name);
+        idNode.setPosition(nameleft, nameright);
+
+        RESULT = new ASTNode("DECLARATION",
+            typeNode,
+            idNode
+        );
+
+        RESULT.setPosition(nameleft, nameright);
+    :}
+    ;
+
+/* ==============================
+   ATRIBUICOES
+   ============================== */
+
+assignment ::=
+    ID:name ASSIGN expr:e SEMI
+    {:
+        ASTNode idNode = new ASTNode("ID", name);
+        idNode.setPosition(nameleft, nameright);
+
+        RESULT = new ASTNode("ASSIGNMENT",
+            idNode,
+            e
+        );
+
+        RESULT.setPosition(nameleft, nameright);
+    :}
+    ;
+
+/* ==============================
+   CONDICIONAIS
+   ============================== */
+
+conditional ::=
+      IF LPAREN expr:condition RPAREN block:b
+      {:
+          RESULT = new ASTNode("IF", condition, b);
+      :}
+      %prec IFX
+
+    | IF LPAREN expr:condition RPAREN block:b ELSE block:otherwise
+      {:
+          RESULT = new ASTNode("IF_ELSE", condition, b, otherwise);
+      :}
+    ;
+
+/* ==============================
+   REPETICAO
+   ============================== */
+
+loop ::=
+    WHILE LPAREN expr:condition RPAREN block:b
+    {:
+        RESULT = new ASTNode("WHILE", condition, b);
+    :}
+    ;
+
+/* ==============================
+   SAIDA
+   ============================== */
+
+output ::=
+    PRINT LPAREN expr:e RPAREN SEMI
+    {:
+        RESULT = new ASTNode("PRINT", e);
+    :}
+    ;
+
+/* ==============================
+   BLOCOS
+   ============================== */
+
+block ::=
+    LBRACE stmt_list:s RBRACE
+    {:
+        RESULT = new ASTNode("BLOCK", s);
+    :}
+    ;
+
+/* ==============================
+   EXPRESSOES
+   ============================== */
+
+expr ::=
+
+      expr:a PLUS expr:b
+      {: RESULT = new ASTNode("ADD", a, b); :}
+
+    | expr:a MINUS expr:b
+      {: RESULT = new ASTNode("SUBTRACT", a, b); :}
+
+    | expr:a TIMES expr:b
+      {: RESULT = new ASTNode("MULTIPLY", a, b); :}
+
+    | expr:a DIVIDE expr:b
+      {: RESULT = new ASTNode("DIVIDE", a, b); :}
+
+    | expr:a GREATER expr:b
+      {: RESULT = new ASTNode("GREATER", a, b); :}
+
+    | expr:a LESS expr:b
+      {: RESULT = new ASTNode("LESS", a, b); :}
+
+    | expr:a GREATER_EQUAL expr:b
+      {: RESULT = new ASTNode("GREATER_EQUAL", a, b); :}
+
+    | expr:a LESS_EQUAL expr:b
+      {: RESULT = new ASTNode("LESS_EQUAL", a, b); :}
+
+    | expr:a EQUAL expr:b
+      {: RESULT = new ASTNode("EQUAL", a, b); :}
+
+    | expr:a NOT_EQUAL expr:b
+      {: RESULT = new ASTNode("NOT_EQUAL", a, b); :}
+
+    | expr:a AND expr:b
+      {: RESULT = new ASTNode("AND", a, b); :}
+
+    | expr:a OR expr:b
+      {: RESULT = new ASTNode("OR", a, b); :}
+
+    | NOT expr:e
+      {: RESULT = new ASTNode("NOT", e); :}
+
+    | MINUS expr:e
+      {: RESULT = new ASTNode("NEGATE", e); :}
+      %prec UMINUS
+
+    | LPAREN expr:e RPAREN
+      {: RESULT = e; :}
+
+    | NUMBER:n
+      {:
+          RESULT = new ASTNode("NUMBER", n.toString());
+          RESULT.setPosition(nleft, nright);
+      :}
+
+    | TRUE:t
+      {:
+          RESULT = new ASTNode("BOOLEAN", "true");
+          RESULT.setPosition(tleft, tright);
+      :}
+
+    | FALSE:f
+      {:
+          RESULT = new ASTNode("BOOLEAN", "false");
+          RESULT.setPosition(fleft, fright);
+      :}
+
+    | ID:name
+      {:
+          RESULT = new ASTNode("ID", name);
+          RESULT.setPosition(nameleft, nameright);
+      :}
+    ;
